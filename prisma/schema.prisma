@@ -1,0 +1,39 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String   // Hashed
+  name      String?
+  role      String   @default("USER") // ADMIN, USER
+  createdAt DateTime @default(now())
+  
+  access    UserDashboard[]
+}
+
+model Dashboard {
+  id          Int      @id @default(autoincrement())
+  title       String
+  url         String   // PowerBI Embed URL
+  icon        String?  // Icon name or URL
+  description String?
+  createdAt   DateTime @default(now())
+  
+  users       UserDashboard[]
+}
+
+model UserDashboard {
+  userId      Int
+  dashboardId Int
+  assignedAt  DateTime @default(now())
+  user        User      @relation(fields: [userId], references: [id])
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id])
+  @@id([userId, dashboardId])
+}
