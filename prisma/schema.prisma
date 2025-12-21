@@ -15,7 +15,31 @@ model User {
   role      String   @default("USER") // ADMIN, USER
   createdAt DateTime @default(now())
   
+  clientId  Int?
+  client    Client?  @relation(fields: [clientId], references: [id])
+
   access    UserDashboard[]
+  logs      AccessLog[]
+}
+
+model Client {
+  id        Int      @id @default(autoincrement())
+  name      String
+  createdAt DateTime @default(now())
+
+  users      User[]
+  dashboards Dashboard[]
+}
+
+model PowerBIAccount {
+  id           Int      @id @default(autoincrement())
+  name         String
+  clientId     String
+  clientSecret String
+  tenantId     String?
+  createdAt    DateTime @default(now())
+
+  dashboards   Dashboard[]
 }
 
 model Dashboard {
@@ -26,7 +50,14 @@ model Dashboard {
   description String?
   createdAt   DateTime @default(now())
   
+  clientId    Int?
+  client      Client?  @relation(fields: [clientId], references: [id])
+
+  powerBiAccountId Int?
+  powerBiAccount   PowerBIAccount? @relation(fields: [powerBiAccountId], references: [id])
+
   users       UserDashboard[]
+  logs        AccessLog[]
 }
 
 model UserDashboard {
@@ -36,4 +67,15 @@ model UserDashboard {
   user        User      @relation(fields: [userId], references: [id])
   dashboard   Dashboard @relation(fields: [dashboardId], references: [id])
   @@id([userId, dashboardId])
+}
+
+model AccessLog {
+  id          Int      @id @default(autoincrement())
+  timestamp   DateTime @default(now())
+  
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id])
+
+  dashboardId Int
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id])
 }

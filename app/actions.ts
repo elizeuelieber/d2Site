@@ -9,6 +9,7 @@ export async function createUser(formData: FormData) {
     const email = formData.get("email") as string
     const password = formData.get("password") as string
     const role = formData.get("role") as string || "USER"
+    const clientId = formData.get("clientId") ? parseInt(formData.get("clientId") as string) : null
 
     if (!email || !password) {
         return { error: "Email and password are required" }
@@ -22,6 +23,7 @@ export async function createUser(formData: FormData) {
                 email,
                 password: hashedPassword,
                 role,
+                clientId
             },
         })
         revalidatePath("/admin")
@@ -35,6 +37,8 @@ export async function createDashboard(formData: FormData) {
     const title = formData.get("title") as string
     const url = formData.get("url") as string
     const description = formData.get("description") as string
+    const clientId = formData.get("clientId") ? parseInt(formData.get("clientId") as string) : null
+    const powerBiAccountId = formData.get("powerBiAccountId") ? parseInt(formData.get("powerBiAccountId") as string) : null
 
     if (!title || !url) {
         return { error: "Title and URL are required" }
@@ -46,6 +50,8 @@ export async function createDashboard(formData: FormData) {
                 title,
                 url,
                 description,
+                clientId,
+                powerBiAccountId
             },
         })
         revalidatePath("/admin")
@@ -53,6 +59,33 @@ export async function createDashboard(formData: FormData) {
     } catch (error) {
         return { error: "Failed to create dashboard" }
     }
+}
+
+export async function createClient(formData: FormData) {
+    const name = formData.get("name") as string
+    if (!name) return { error: "Name is required" }
+    try {
+        await prisma.client.create({ data: { name } })
+        revalidatePath("/admin")
+        return { success: true }
+    } catch (e) { return { error: "Failed to create client" } }
+}
+
+export async function createPowerBIAccount(formData: FormData) {
+    const name = formData.get("name") as string
+    const clientId = formData.get("clientId") as string
+    const clientSecret = formData.get("clientSecret") as string
+    const tenantId = formData.get("tenantId") as string
+
+    if (!name || !clientId || !clientSecret) return { error: "Missing fields" }
+
+    try {
+        await prisma.powerBIAccount.create({
+            data: { name, clientId, clientSecret, tenantId }
+        })
+        revalidatePath("/admin")
+        return { success: true }
+    } catch (e) { return { error: "Failed to create PowerBI Account" } }
 }
 
 export async function deleteUser(userId: number) {
@@ -78,6 +111,22 @@ export async function deleteDashboard(dashboardId: number) {
     } catch (e) {
         return { error: "Failed to delete dashboard" }
     }
+}
+
+export async function deleteClient(id: number) {
+    try {
+        await prisma.client.delete({ where: { id } })
+        revalidatePath("/admin")
+        return { success: true }
+    } catch (e) { return { error: "Failed to delete client" } }
+}
+
+export async function deletePowerBIAccount(id: number) {
+    try {
+        await prisma.powerBIAccount.delete({ where: { id } })
+        revalidatePath("/admin")
+        return { success: true }
+    } catch (e) { return { error: "Failed to delete PowerBI Account" } }
 }
 
 export async function toggleAssignment(userId: number, dashboardId: number, assign: boolean) {

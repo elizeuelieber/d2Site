@@ -1,6 +1,6 @@
 import { getServerSession } from "next-auth"
 import { redirect } from "next/navigation"
-import { authOptions } from "../api/auth/[...nextauth]/route"
+import { authOptions } from "../../api/auth/[...nextauth]/route"
 import prisma from "@/lib/prisma"
 import AdminClient from "./admin-view"
 
@@ -13,6 +13,7 @@ export default async function AdminDashboard() {
 
     const users = await prisma.user.findMany({
         include: {
+            client: true,
             access: {
                 select: { dashboardId: true }
             },
@@ -25,6 +26,8 @@ export default async function AdminDashboard() {
 
     const dashboards = await prisma.dashboard.findMany({
         include: {
+            client: true,
+            powerBiAccount: true,
             _count: {
                 select: { users: true }
             }
@@ -32,6 +35,26 @@ export default async function AdminDashboard() {
         orderBy: { createdAt: 'desc' }
     })
 
-    return <AdminClient users={users} dashboards={dashboards} currentUserEmail={session.user.email || ""} />
+    const clients = await prisma.client.findMany({
+        include: {
+            _count: { select: { users: true, dashboards: true } }
+        },
+        orderBy: { name: 'asc' }
+    })
+
+    const pbiAccounts = await prisma.powerBIAccount.findMany({
+        include: {
+            _count: { select: { dashboards: true } }
+        },
+        orderBy: { name: 'asc' }
+    })
+
+    return <AdminClient
+        users={users}
+        dashboards={dashboards}
+        clients={clients}
+        pbiAccounts={pbiAccounts}
+        currentUserEmail={session.user.email || ""}
+    />
 }
 

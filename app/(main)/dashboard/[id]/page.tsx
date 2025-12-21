@@ -1,6 +1,6 @@
 import { getServerSession } from "next-auth"
 import { redirect, notFound } from "next/navigation"
-import { authOptions } from "../../api/auth/[...nextauth]/route"
+import { authOptions } from "../../../api/auth/[...nextauth]/route"
 import prisma from "@/lib/prisma"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
@@ -51,8 +51,16 @@ export default async function DashboardViewer({ params }: Props) {
         )
     }
 
+    // 3. Log Access
+    await prisma.accessLog.create({
+        data: {
+            userId: parseInt(session.user.id),
+            dashboardId: dashboardId
+        }
+    })
+
     return (
-        <div className="flex flex-col h-screen bg-gray-100 dark:bg-gray-900">
+        <div className="flex flex-col h-[calc(100vh-64px)] bg-gray-100 dark:bg-gray-900">
             <header className="bg-white dark:bg-gray-800 shadow-sm shrink-0 h-16 flex items-center px-6 justify-between">
                 <div className="flex items-center gap-4">
                     <Link href={session.user.role === 'ADMIN' ? '/admin' : '/dashboard'} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors text-gray-500">
