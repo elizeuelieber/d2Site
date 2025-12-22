@@ -21,6 +21,8 @@ type Dashboard = {
     id: number
     title: string
     url: string
+    reportId: string | null
+    groupId: string | null
     description: string | null
     clientId: number | null
     client?: { id: number, name: string } | null
@@ -499,6 +501,10 @@ export default function AdminClient({
                             <form action={handleCreateDashboard} className="space-y-4">
                                 <input name="title" placeholder="Title" required className="w-full border rounded p-2" />
                                 <input name="url" placeholder="Embed URL" required className="w-full border rounded p-2" />
+                                <div className="grid grid-cols-2 gap-4">
+                                    <input name="reportId" placeholder="Report ID" className="w-full border rounded p-2" />
+                                    <input name="groupId" placeholder="Workspace ID" className="w-full border rounded p-2" />
+                                </div>
                                 <textarea name="description" placeholder="Description" className="w-full border rounded p-2"></textarea>
                                 <select name="clientId" className="w-full border rounded p-2">
                                     <option value="">Select Client (Optional)</option>
@@ -542,6 +548,16 @@ export default function AdminClient({
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Embed URL</label>
                                     <input name="url" defaultValue={selectedDashboard.url} placeholder="Embed URL" required className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Report ID</label>
+                                        <input name="reportId" defaultValue={selectedDashboard.reportId || ""} placeholder="Report ID" className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Workspace ID</label>
+                                        <input name="groupId" defaultValue={selectedDashboard.groupId || ""} placeholder="Workspace ID" className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+                                    </div>
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description</label>

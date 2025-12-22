@@ -93,6 +93,8 @@ export async function createDashboard(formData: FormData) {
             data: {
                 title,
                 url,
+                reportId,
+                groupId,
                 description,
                 clientId,
                 powerBiAccountId,
@@ -129,6 +131,8 @@ export async function updateDashboard(dashboardId: number, formData: FormData) {
             data: {
                 title,
                 url,
+                reportId,
+                groupId,
                 description,
                 clientId,
                 powerBiAccountId,
@@ -263,7 +267,9 @@ export async function getReportConfig(dashboardId: number) {
                 clientSecret: dashboard.powerBiAccount.clientSecret,
                 tenantId: dashboard.powerBiAccount.tenantId
             },
-            dashboard.url
+            dashboard.url || "",
+            dashboard.reportId,
+            dashboard.groupId
         )
 
         return { success: true, config }
