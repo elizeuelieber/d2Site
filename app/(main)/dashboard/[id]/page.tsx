@@ -19,20 +19,42 @@ export default async function DashboardViewer({ params }: { params: { id: string
     const dashboard = await prisma.dashboard.findUnique({
         where: { id: dashboardId },
         include: {
-            users: { where: { userId: parseInt(session.user.id) } }
+            departments: true
         }
     })
 
     if (!dashboard) notFound()
 
-    // Admins can see any dashboard, Users only assigned ones
-    const hasAccess = session.user.role === 'ADMIN' || dashboard.users.length > 0
+    // 2. Access Rule Logic
+    let hasAccess = false
+
+    if (session.user.role === 'ADMIN') {
+        hasAccess = true
+    } else {
+        const user = await prisma.user.findUnique({
+            where: { id: parseInt(session.user.id) },
+            include: { departments: true }
+        })
+
+        if (user && user.clientId === dashboard.clientId) {
+            // Check department intersection (AND rule)
+            const userDeptIds = user.departments.map(d => d.id)
+            const dashDeptIds = dashboard.departments.map(d => d.id)
+
+            // If dashboard has no departments, maybe it's global for the client?
+            // The user said "classificar... Comercial, Financeiro...". 
+            // If the dashboard has NO departments, let's assume it's private/admin-only for now or keep it strict.
+            // Following the "AND" rule: must have at least one department in common.
+            hasAccess = dashDeptIds.some(id => userDeptIds.includes(id))
+        }
+    }
+
     if (!hasAccess) {
         return (
             <div className="flex flex-col items-center justify-center h-screen p-4 text-center">
                 <AlertCircle className="w-16 h-16 text-yellow-500 mb-4" />
                 <h1 className="text-2xl font-bold mb-2">Access Denied</h1>
-                <p className="text-gray-500 mb-6">You don't have permission to view this dashboard.</p>
+                <p className="text-gray-500 mb-6">You don't have permission to view this dashboard area or client.</p>
                 <Link href="/dashboard" className="bg-blue-600 text-white px-6 py-2 rounded-lg">Back to Dashboards</Link>
             </div>
         )

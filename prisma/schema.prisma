@@ -20,6 +20,7 @@ model User {
 
   access    UserDashboard[]
   logs      AccessLog[]
+  departments Department[] @relation("UserDepartments")
 }
 
 model Client {
@@ -29,6 +30,15 @@ model Client {
 
   users      User[]
   dashboards Dashboard[]
+}
+
+model Department {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  createdAt   DateTime @default(now())
+
+  users       User[]      @relation("UserDepartments")
+  dashboards  Dashboard[] @relation("DashboardDepartments")
 }
 
 model PowerBIAccount {
@@ -45,7 +55,9 @@ model PowerBIAccount {
 model Dashboard {
   id          Int      @id @default(autoincrement())
   title       String
-  url         String   // PowerBI Embed URL
+  url         String?  // PowerBI Embed URL (Legacy/Optional)
+  reportId    String?
+  groupId     String?
   icon        String?  // Icon name or URL
   description String?
   createdAt   DateTime @default(now())
@@ -57,6 +69,7 @@ model Dashboard {
   powerBiAccount   PowerBIAccount? @relation(fields: [powerBiAccountId], references: [id])
 
   users       UserDashboard[]
+  departments Department[] @relation("DashboardDepartments")
   logs        AccessLog[]
 }
 

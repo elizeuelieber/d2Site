@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { LucideUsers, LucideLayoutDashboard, Plus, LogOut, Check, X, Pencil, Trash2, Building, Database } from "lucide-react"
-import { createUser, createDashboard, deleteUser, deleteDashboard, toggleAssignment, createClient, deleteClient, createPowerBIAccount, deletePowerBIAccount } from "../../actions"
+import { LucideUsers, LucideLayoutDashboard, Plus, LogOut, Check, X, Pencil, Trash2, Building, Database, LayoutGrid, CheckSquare } from "lucide-react"
+import { createUser, updateUser, createDashboard, updateDashboard, deleteUser, deleteDashboard, toggleAssignment, createClient, deleteClient, createPowerBIAccount, deletePowerBIAccount, createDepartment, deleteDepartment } from "../../actions"
 import Link from "next/link"
 
 type User = {
@@ -12,6 +12,7 @@ type User = {
     role: string
     clientId: number | null
     client?: { id: number, name: string } | null
+    departments: { id: number, name: string }[]
     access: { dashboardId: number }[]
     _count: { access: number }
 }
@@ -25,6 +26,7 @@ type Dashboard = {
     client?: { id: number, name: string } | null
     powerBiAccountId: number | null
     powerBiAccount?: { name: string } | null
+    departments: { id: number, name: string }[]
     _count: { users: number }
 }
 
@@ -41,29 +43,41 @@ type PowerBIAccount = {
     _count: { dashboards: number }
 }
 
+type Department = {
+    id: number
+    name: string
+    _count: { users: number, dashboards: number }
+}
+
 export default function AdminClient({
     users,
     dashboards,
     clients,
     pbiAccounts,
+    departments,
     currentUserEmail
 }: {
     users: User[],
     dashboards: Dashboard[],
     clients: Client[],
     pbiAccounts: PowerBIAccount[],
+    departments: Department[],
     currentUserEmail: string
 }) {
-    const [activeTab, setActiveTab] = useState<'users' | 'dashboards' | 'clients' | 'pbi'>('users')
+    const [activeTab, setActiveTab] = useState<'users' | 'dashboards' | 'clients' | 'pbi' | 'departments'>('users')
 
     // Modals
     const [isUserModalOpen, setIsUserModalOpen] = useState(false)
+    const [isUserEditModalOpen, setIsUserEditModalOpen] = useState(false)
     const [isDashModalOpen, setIsDashModalOpen] = useState(false)
     const [isClientModalOpen, setIsClientModalOpen] = useState(false)
+    const [isDashEditModalOpen, setIsDashEditModalOpen] = useState(false)
     const [isPBIModalOpen, setIsPBIModalOpen] = useState(false)
+    const [isDeptModalOpen, setIsDeptModalOpen] = useState(false)
     const [isAssignModalOpen, setIsAssignModalOpen] = useState(false)
 
     const [selectedUser, setSelectedUser] = useState<User | null>(null)
+    const [selectedDashboard, setSelectedDashboard] = useState<Dashboard | null>(null)
     const [loading, setLoading] = useState(false)
 
     // Handlers
@@ -72,6 +86,22 @@ export default function AdminClient({
         await createUser(formData)
         setLoading(false)
         setIsUserModalOpen(false)
+    }
+
+    async function handleUpdateUser(formData: FormData) {
+        if (!selectedUser) return
+        setLoading(true)
+        await updateUser(selectedUser.id, formData)
+        setLoading(false)
+        setIsUserEditModalOpen(false)
+    }
+
+    async function handleUpdateDashboard(formData: FormData) {
+        if (!selectedDashboard) return
+        setLoading(true)
+        await updateDashboard(selectedDashboard.id, formData)
+        setLoading(false)
+        setIsDashEditModalOpen(false)
     }
 
     async function handleCreateDashboard(formData: FormData) {
@@ -93,6 +123,13 @@ export default function AdminClient({
         await createPowerBIAccount(formData)
         setLoading(false)
         setIsPBIModalOpen(false)
+    }
+
+    async function handleCreateDept(formData: FormData) {
+        setLoading(true)
+        await createDepartment(formData)
+        setLoading(false)
+        setIsDeptModalOpen(false)
     }
 
     async function handleDeleteUser(id: number) {
@@ -127,6 +164,14 @@ export default function AdminClient({
         }
     }
 
+    async function handleDeleteDept(id: number) {
+        if (confirm("Delete this department?")) {
+            const res = await deleteDepartment(id)
+            if (res?.error) alert(res.error)
+            else window.location.reload()
+        }
+    }
+
     async function handleToggleAssignment(userId: number, dashboardId: number, currentStatus: boolean) {
         await toggleAssignment(userId, dashboardId, !currentStatus)
     }
@@ -134,6 +179,16 @@ export default function AdminClient({
     const openAssignModal = (user: User) => {
         setSelectedUser(user)
         setIsAssignModalOpen(true)
+    }
+
+    const openEditModal = (user: User) => {
+        setSelectedUser(user)
+        setIsUserEditModalOpen(true)
+    }
+
+    const openDashEditModal = (dash: Dashboard) => {
+        setSelectedDashboard(dash)
+        setIsDashEditModalOpen(true)
     }
 
     return (
@@ -157,6 +212,9 @@ export default function AdminClient({
                     </button>
                     <button onClick={() => setActiveTab('pbi')} className={`pb-3 px-2 flex items-center gap-2 border-b-2 transition-colors ${activeTab === 'pbi' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
                         <Database className="w-4 h-4" /> PowerBI Accounts
+                    </button>
+                    <button onClick={() => setActiveTab('departments')} className={`pb-3 px-2 flex items-center gap-2 border-b-2 transition-colors ${activeTab === 'departments' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                        <LayoutGrid className="w-4 h-4" /> Departments
                     </button>
                 </div>
 
@@ -186,11 +244,23 @@ export default function AdminClient({
                                         <tr key={user.id} className="border-b dark:border-gray-700">
                                             <td className="px-4 py-3 font-medium">{user.name}</td>
                                             <td className="px-4 py-3">{user.email}</td>
-                                            <td className="px-4 py-3">{user.client?.name || "-"}</td>
+                                            <td className="px-4 py-3">
+                                                <div className="flex flex-col">
+                                                    <span>{user.client?.name || "-"}</span>
+                                                    <div className="flex flex-wrap gap-1 mt-1">
+                                                        {user.departments.map(d => (
+                                                            <span key={d.id} className="bg-blue-50 text-blue-700 text-[10px] px-1.5 py-0.5 rounded border border-blue-100 uppercase font-bold">
+                                                                {d.name}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </td>
                                             <td className="px-4 py-3"><span className="bg-gray-100 px-2 py-1 rounded text-xs">{user.role}</span></td>
                                             <td className="px-4 py-3 flex gap-2">
-                                                <button onClick={() => openAssignModal(user)} className="text-blue-600"><Pencil className="w-4 h-4" /></button>
-                                                {user.email !== currentUserEmail && <button onClick={() => handleDeleteUser(user.id)} className="text-red-600"><Trash2 className="w-4 h-4" /></button>}
+                                                <button onClick={() => openEditModal(user)} className="text-blue-600 hover:text-blue-800" title="Edit User"><Pencil className="w-4 h-4" /></button>
+                                                <button onClick={() => openAssignModal(user)} className="text-green-600 hover:text-green-800" title="Manage Assignments"><CheckSquare className="w-4 h-4" /></button>
+                                                {user.email !== currentUserEmail && <button onClick={() => handleDeleteUser(user.id)} className="text-red-600 hover:text-red-800" title="Delete"><Trash2 className="w-4 h-4" /></button>}
                                             </td>
                                         </tr>
                                     ))}
@@ -213,14 +283,27 @@ export default function AdminClient({
                                     <div key={dash.id} className="border dark:border-gray-700 rounded p-4 flex justify-between items-center">
                                         <div>
                                             <h3 className="font-medium">{dash.title}</h3>
-                                            <div className="flex gap-4 text-xs text-gray-500 mt-1">
-                                                <span>Client: {dash.client?.name || "All"}</span>
+                                            <div className="flex flex-wrap gap-2 text-xs text-gray-500 mt-1 items-center">
+                                                <span className="font-bold text-gray-700">Client: {dash.client?.name || "Global"}</span>
+                                                <span className="text-gray-300">|</span>
+                                                <div className="flex gap-1">
+                                                    {dash.departments.map(d => (
+                                                        <span key={d.id} className="bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded text-[10px] uppercase font-bold border">
+                                                            {d.name}
+                                                        </span>
+                                                    ))}
+                                                    {dash.departments.length === 0 && <span className="text-gray-400 italic">No areas</span>}
+                                                </div>
+                                                <span className="text-gray-300">|</span>
                                                 <span>PBI: {dash.powerBiAccount?.name || "-"}</span>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-4">
                                             <span className="text-xs">{dash._count.users} users</span>
-                                            <button onClick={() => handleDeleteDashboard(dash.id)} className="text-red-500"><Trash2 className="w-4 h-4" /></button>
+                                            <div className="flex gap-2">
+                                                <button onClick={() => openDashEditModal(dash)} className="text-blue-500 hover:text-blue-700" title="Edit Dashboard"><Pencil className="w-4 h-4" /></button>
+                                                <button onClick={() => handleDeleteDashboard(dash.id)} className="text-red-500 hover:text-red-700" title="Delete Dashboard"><Trash2 className="w-4 h-4" /></button>
+                                            </div>
                                         </div>
                                     </div>
                                 ))}
@@ -280,6 +363,33 @@ export default function AdminClient({
                         </div>
                     )}
 
+                    {/* DEPARTMENTS TAB */}
+                    {activeTab === 'departments' && (
+                        <div>
+                            <div className="flex justify-between items-center mb-6">
+                                <h2 className="text-xl font-semibold">Departments ({departments.length})</h2>
+                                <button onClick={() => setIsDeptModalOpen(true)} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-md text-sm font-medium flex items-center gap-1">
+                                    <Plus className="w-4 h-4" /> Add Department
+                                </button>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                {departments.map(dept => (
+                                    <div key={dept.id} className="border dark:border-gray-700 rounded p-4 shadow-sm flex flex-col justify-between">
+                                        <div className="flex justify-between">
+                                            <h3 className="font-bold">{dept.name}</h3>
+                                            <button onClick={() => handleDeleteDept(dept.id)} className="text-red-500"><Trash2 className="w-4 h-4" /></button>
+                                        </div>
+                                        <div className="mt-4 flex gap-4 text-xs text-gray-500">
+                                            <span>Users: {dept._count.users}</span>
+                                            <span>Dashboards: {dept._count.dashboards}</span>
+                                        </div>
+                                    </div>
+                                ))}
+                                {departments.length === 0 && <p className="text-gray-500 col-span-full py-8 text-center italic">No departments created yet.</p>}
+                            </div>
+                        </div>
+                    )}
+
                 </div>
 
                 {/* MODALS */}
@@ -299,9 +409,83 @@ export default function AdminClient({
                                     <option value="">Select Client (Optional)</option>
                                     {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                                 </select>
+
+                                <div className="space-y-2">
+                                    <p className="text-sm font-medium text-gray-700">Departments / Areas:</p>
+                                    <div className="grid grid-cols-2 gap-2 max-h-32 overflow-y-auto p-2 border rounded">
+                                        {departments.map(d => (
+                                            <label key={d.id} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 p-1 rounded">
+                                                <input type="checkbox" name="departmentIds" value={d.id} className="rounded" />
+                                                {d.name}
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+
                                 <div className="flex gap-2 justify-end">
                                     <button type="button" onClick={() => setIsUserModalOpen(false)} className="px-4 py-2">Cancel</button>
-                                    <button className="bg-blue-600 text-white px-4 py-2 rounded">Create</button>
+                                    <button disabled={loading} className="bg-blue-600 text-white px-4 py-2 rounded">
+                                        {loading ? "Creating..." : "Create"}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
+                {isUserEditModalOpen && selectedUser && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                        <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-md shadow-xl border border-gray-100">
+                            <h3 className="font-bold mb-4 text-lg">Edit User: {selectedUser.name}</h3>
+                            <form action={handleUpdateUser} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Name</label>
+                                    <input name="name" defaultValue={selectedUser.name || ""} placeholder="Name" className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
+                                    <input name="email" type="email" defaultValue={selectedUser.email} placeholder="Email" required className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">New Password (leave blank to keep current)</label>
+                                    <input name="password" type="password" placeholder="********" className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role</label>
+                                    <select name="role" defaultValue={selectedUser.role} className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                                        <option value="USER">User</option>
+                                        <option value="ADMIN">Admin</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Client</label>
+                                    <select name="clientId" defaultValue={selectedUser.clientId || ""} className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                                        <option value="">Select Client (Optional)</option>
+                                        {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                    </select>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Departments / Areas:</p>
+                                    <div className="grid grid-cols-2 gap-2 max-h-32 overflow-y-auto p-2 border rounded">
+                                        {departments.map(d => {
+                                            const isChecked = selectedUser.departments.some(ud => ud.id === d.id)
+                                            return (
+                                                <label key={d.id} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 p-1 rounded">
+                                                    <input type="checkbox" name="departmentIds" value={d.id} defaultChecked={isChecked} className="rounded" />
+                                                    <span className="dark:text-gray-200">{d.name}</span>
+                                                </label>
+                                            )
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div className="flex gap-2 justify-end pt-2">
+                                    <button type="button" onClick={() => setIsUserEditModalOpen(false)} className="px-4 py-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors">Cancel</button>
+                                    <button disabled={loading} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded shadow-sm transition-colors flex items-center gap-2">
+                                        {loading && <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
+                                        Save Changes
+                                    </button>
                                 </div>
                             </form>
                         </div>
@@ -324,9 +508,81 @@ export default function AdminClient({
                                     <option value="">Select PowerBI Account (Optional)</option>
                                     {pbiAccounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                                 </select>
+
+                                <div className="space-y-2">
+                                    <p className="text-sm font-medium text-gray-700">Departments / Areas (Access Rule):</p>
+                                    <div className="grid grid-cols-2 gap-2 max-h-32 overflow-y-auto p-2 border rounded">
+                                        {departments.map(d => (
+                                            <label key={d.id} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 p-1 rounded">
+                                                <input type="checkbox" name="departmentIds" value={d.id} className="rounded" />
+                                                {d.name}
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+
                                 <div className="flex gap-2 justify-end">
                                     <button type="button" onClick={() => setIsDashModalOpen(false)} className="px-4 py-2">Cancel</button>
                                     <button className="bg-blue-600 text-white px-4 py-2 rounded">Create</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
+                {isDashEditModalOpen && selectedDashboard && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                        <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-md shadow-xl border border-gray-100">
+                            <h3 className="font-bold mb-4 text-lg">Edit Dashboard: {selectedDashboard.title}</h3>
+                            <form action={handleUpdateDashboard} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Title</label>
+                                    <input name="title" defaultValue={selectedDashboard.title} placeholder="Title" required className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Embed URL</label>
+                                    <input name="url" defaultValue={selectedDashboard.url} placeholder="Embed URL" required className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description</label>
+                                    <textarea name="description" defaultValue={selectedDashboard.description || ""} placeholder="Description" className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Client</label>
+                                    <select name="clientId" defaultValue={selectedDashboard.clientId || ""} className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                                        <option value="">Select Client (Optional)</option>
+                                        {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">PowerBI Account</label>
+                                    <select name="powerBiAccountId" defaultValue={selectedDashboard.powerBiAccountId || ""} className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                                        <option value="">Select PowerBI Account (Optional)</option>
+                                        {pbiAccounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                                    </select>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Departments / Areas (Access Rule):</p>
+                                    <div className="grid grid-cols-2 gap-2 max-h-32 overflow-y-auto p-2 border rounded">
+                                        {departments.map(d => {
+                                            const isChecked = selectedDashboard.departments.some(dd => dd.id === d.id)
+                                            return (
+                                                <label key={d.id} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 p-1 rounded">
+                                                    <input type="checkbox" name="departmentIds" value={d.id} defaultChecked={isChecked} className="rounded" />
+                                                    <span className="dark:text-gray-200">{d.name}</span>
+                                                </label>
+                                            )
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div className="flex gap-2 justify-end pt-2">
+                                    <button type="button" onClick={() => setIsDashEditModalOpen(false)} className="px-4 py-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors">Cancel</button>
+                                    <button disabled={loading} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded shadow-sm transition-colors flex items-center gap-2">
+                                        {loading && <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
+                                        Save Changes
+                                    </button>
                                 </div>
                             </form>
                         </div>
@@ -360,6 +616,24 @@ export default function AdminClient({
                                 <div className="flex gap-2 justify-end">
                                     <button type="button" onClick={() => setIsPBIModalOpen(false)} className="px-4 py-2">Cancel</button>
                                     <button className="bg-blue-600 text-white px-4 py-2 rounded">Create</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
+                {isDeptModalOpen && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                        <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-md shadow-xl border border-gray-100">
+                            <h3 className="font-bold mb-4 text-lg">Add Department / Area</h3>
+                            <form action={handleCreateDept} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                                    <input name="name" placeholder="e.g. Comercial, Financeiro..." required className="w-full border rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+                                </div>
+                                <div className="flex gap-2 justify-end pt-2">
+                                    <button type="button" onClick={() => setIsDeptModalOpen(false)} className="px-4 py-2 text-gray-500 hover:bg-gray-100 rounded">Cancel</button>
+                                    <button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded shadow-sm">Create</button>
                                 </div>
                             </form>
                         </div>

@@ -14,6 +14,7 @@ export default async function AdminDashboard() {
     const users = await prisma.user.findMany({
         include: {
             client: true,
+            departments: true,
             access: {
                 select: { dashboardId: true }
             },
@@ -28,6 +29,7 @@ export default async function AdminDashboard() {
         include: {
             client: true,
             powerBiAccount: true,
+            departments: true,
             _count: {
                 select: { users: true }
             }
@@ -49,11 +51,19 @@ export default async function AdminDashboard() {
         orderBy: { name: 'asc' }
     })
 
+    const departments = await prisma.department.findMany({
+        include: {
+            _count: { select: { users: true, dashboards: true } }
+        },
+        orderBy: { name: 'asc' }
+    })
+
     return <AdminClient
         users={users}
         dashboards={dashboards}
         clients={clients}
         pbiAccounts={pbiAccounts}
+        departments={departments}
         currentUserEmail={session.user.email || ""}
     />
 }

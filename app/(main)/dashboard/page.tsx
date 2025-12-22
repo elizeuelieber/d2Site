@@ -16,22 +16,26 @@ export default async function ClientDashboard() {
 
     if (session.user.role === "ADMIN") {
         dashboards = await prisma.dashboard.findMany({
-            include: { client: true }
+            include: { client: true, departments: true }
         })
     } else {
-        const userWithDashboards = await prisma.user.findUnique({
+        const user = await prisma.user.findUnique({
             where: { id: parseInt(session.user.id) },
-            include: {
-                access: {
-                    include: {
-                        dashboard: {
-                            include: { client: true }
-                        }
-                    }
-                }
-            }
+            include: { departments: true }
         })
-        dashboards = userWithDashboards?.access.map(a => a.dashboard) || []
+
+        if (user && user.clientId) {
+            const deptIds = user.departments.map(d => d.id)
+            dashboards = await prisma.dashboard.findMany({
+                where: {
+                    clientId: user.clientId,
+                    departments: {
+                        some: { id: { in: deptIds } }
+                    }
+                },
+                include: { client: true, departments: true }
+            })
+        }
     }
 
     return (

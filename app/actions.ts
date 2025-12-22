@@ -10,6 +10,7 @@ export async function createUser(formData: FormData) {
     const password = formData.get("password") as string
     const role = formData.get("role") as string || "USER"
     const clientId = formData.get("clientId") ? parseInt(formData.get("clientId") as string) : null
+    const departmentIds = formData.getAll("departmentIds").map(id => parseInt(id as string))
 
     if (!email || !password) {
         return { error: "Email and password are required" }
@@ -23,22 +24,65 @@ export async function createUser(formData: FormData) {
                 email,
                 password: hashedPassword,
                 role,
-                clientId
+                clientId,
+                departments: {
+                    connect: departmentIds.map(id => ({ id }))
+                }
             },
         })
         revalidatePath("/admin")
         return { success: true }
     } catch (error) {
+        console.error(error)
         return { error: "Failed to create user. Email might already exist." }
+    }
+}
+
+export async function updateUser(userId: number, formData: FormData) {
+    const name = formData.get("name") as string
+    const email = formData.get("email") as string
+    const password = formData.get("password") as string
+    const role = formData.get("role") as string
+    const clientId = formData.get("clientId") ? parseInt(formData.get("clientId") as string) : null
+    const departmentIds = formData.getAll("departmentIds").map(id => parseInt(id as string))
+
+    try {
+        const data: any = {
+            name,
+            email,
+            role,
+            clientId,
+            departments: {
+                set: departmentIds.map(id => ({ id }))
+            }
+        }
+
+        if (password && password.trim() !== "") {
+            data.password = await bcrypt.hash(password, 10)
+        }
+
+        await prisma.user.update({
+            where: { id: userId },
+            data
+        })
+
+        revalidatePath("/admin")
+        return { success: true }
+    } catch (error) {
+        console.error(error)
+        return { error: "Failed to update user." }
     }
 }
 
 export async function createDashboard(formData: FormData) {
     const title = formData.get("title") as string
     const url = formData.get("url") as string
+    const reportId = formData.get("reportId") as string
+    const groupId = formData.get("groupId") as string
     const description = formData.get("description") as string
     const clientId = formData.get("clientId") ? parseInt(formData.get("clientId") as string) : null
     const powerBiAccountId = formData.get("powerBiAccountId") ? parseInt(formData.get("powerBiAccountId") as string) : null
+    const departmentIds = formData.getAll("departmentIds").map(id => parseInt(id as string))
 
     if (!title || !url) {
         return { error: "Title and URL are required" }
@@ -51,13 +95,53 @@ export async function createDashboard(formData: FormData) {
                 url,
                 description,
                 clientId,
-                powerBiAccountId
+                powerBiAccountId,
+                departments: {
+                    connect: departmentIds.map(id => ({ id }))
+                }
             },
         })
         revalidatePath("/admin")
         return { success: true }
     } catch (error) {
+        console.error(error)
         return { error: "Failed to create dashboard" }
+    }
+}
+
+export async function updateDashboard(dashboardId: number, formData: FormData) {
+    const title = formData.get("title") as string
+    const url = formData.get("url") as string
+    const reportId = formData.get("reportId") as string
+    const groupId = formData.get("groupId") as string
+    const description = formData.get("description") as string
+    const clientId = formData.get("clientId") ? parseInt(formData.get("clientId") as string) : null
+    const powerBiAccountId = formData.get("powerBiAccountId") ? parseInt(formData.get("powerBiAccountId") as string) : null
+    const departmentIds = formData.getAll("departmentIds").map(id => parseInt(id as string))
+
+    if (!title || !url) {
+        return { error: "Title and URL are required" }
+    }
+
+    try {
+        await prisma.dashboard.update({
+            where: { id: dashboardId },
+            data: {
+                title,
+                url,
+                description,
+                clientId,
+                powerBiAccountId,
+                departments: {
+                    set: departmentIds.map(id => ({ id }))
+                }
+            },
+        })
+        revalidatePath("/admin")
+        return { success: true }
+    } catch (error) {
+        console.error(error)
+        return { error: "Failed to update dashboard" }
     }
 }
 
@@ -140,6 +224,24 @@ export async function deletePowerBIAccount(id: number) {
         revalidatePath("/admin")
         return { success: true }
     } catch (e) { return { error: "Failed to delete PowerBI Account" } }
+}
+
+export async function createDepartment(formData: FormData) {
+    const name = formData.get("name") as string
+    if (!name) return { error: "Name is required" }
+    try {
+        await prisma.department.create({ data: { name } })
+        revalidatePath("/admin")
+        return { success: true }
+    } catch (e) { return { error: "Failed to create department" } }
+}
+
+export async function deleteDepartment(id: number) {
+    try {
+        await prisma.department.delete({ where: { id } })
+        revalidatePath("/admin")
+        return { success: true }
+    } catch (e) { return { error: "Failed to delete department" } }
 }
 
 import { getEmbedConfig } from "@/lib/powerbi"
