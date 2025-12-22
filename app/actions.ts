@@ -129,6 +129,34 @@ export async function deletePowerBIAccount(id: number) {
     } catch (e) { return { error: "Failed to delete PowerBI Account" } }
 }
 
+import { getEmbedConfig } from "@/lib/powerbi"
+
+export async function getReportConfig(dashboardId: number) {
+    try {
+        const dashboard = await prisma.dashboard.findUnique({
+            where: { id: dashboardId },
+            include: { powerBiAccount: true }
+        })
+
+        if (!dashboard || !dashboard.powerBiAccount) {
+            return { error: "Dashboard or PowerBI Account not found" }
+        }
+
+        const config = await getEmbedConfig(
+            {
+                clientId: dashboard.powerBiAccount.clientId,
+                clientSecret: dashboard.powerBiAccount.clientSecret,
+                tenantId: dashboard.powerBiAccount.tenantId
+            },
+            dashboard.url
+        )
+
+        return { success: true, config }
+    } catch (e: any) {
+        return { error: e.message || "Failed to fetch PowerBI token" }
+    }
+}
+
 export async function toggleAssignment(userId: number, dashboardId: number, assign: boolean) {
     try {
         if (assign) {

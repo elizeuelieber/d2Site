@@ -12,26 +12,27 @@ export default async function ClientDashboard() {
         redirect("/login")
     }
 
-    // If admin tries to access client view, maybe show all or just redirect to admin?
-    // Let's allow admin to see this view too, but showing "assigned" dashboards (which might be none).
-    // Or better, redirect admin to /admin.
-    if (session.user.role === "ADMIN") {
-        // Optional: Redirect admin to admin dashboard if they hit /dashboard
-        redirect("/admin")
-    }
+    let dashboards: any[] = []
 
-    const userWithDashboards = await prisma.user.findUnique({
-        where: { id: parseInt(session.user.id) },
-        include: {
-            access: {
-                include: {
-                    dashboard: true
+    if (session.user.role === "ADMIN") {
+        dashboards = await prisma.dashboard.findMany({
+            include: { client: true }
+        })
+    } else {
+        const userWithDashboards = await prisma.user.findUnique({
+            where: { id: parseInt(session.user.id) },
+            include: {
+                access: {
+                    include: {
+                        dashboard: {
+                            include: { client: true }
+                        }
+                    }
                 }
             }
-        }
-    })
-
-    const dashboards = userWithDashboards?.access.map(a => a.dashboard) || []
+        })
+        dashboards = userWithDashboards?.access.map(a => a.dashboard) || []
+    }
 
     return (
         <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
@@ -72,9 +73,16 @@ export default async function ClientDashboard() {
                                     <LucideLayoutDashboard className="w-12 h-12 text-blue-200 dark:text-gray-600 group-hover:text-blue-400 transition-colors" />
                                 </div>
                                 <div className="p-5">
-                                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors">
-                                        {dash.title}
-                                    </h3>
+                                    <div className="flex justify-between items-start mb-2">
+                                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors">
+                                            {dash.title}
+                                        </h3>
+                                        {session.user.role === 'ADMIN' && dash.client && (
+                                            <span className="bg-blue-100 text-blue-700 text-[10px] px-2 py-0.5 rounded-full font-bold uppercase">
+                                                {dash.client.name}
+                                            </span>
+                                        )}
+                                    </div>
                                     <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 line-clamp-2">
                                         {dash.description || "View detailed analytics and reports."}
                                     </p>

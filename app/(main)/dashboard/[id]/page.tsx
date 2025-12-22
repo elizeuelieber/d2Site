@@ -3,55 +3,42 @@ import { redirect, notFound } from "next/navigation"
 import { authOptions } from "../../../api/auth/[...nextauth]/route"
 import prisma from "@/lib/prisma"
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
-import { Dashboard } from "@prisma/client"
+import { ArrowLeft, AlertCircle } from "lucide-react"
+import { getReportConfig } from "@/app/actions"
+import PowerBIReport from "@/components/PowerBIEmbed"
 
-interface Props {
-    params: { id: string }
-}
-
-export default async function DashboardViewer({ params }: Props) {
+export default async function DashboardViewer({ params }: { params: { id: string } }) {
     const session = await getServerSession(authOptions)
+    if (!session) redirect("/login")
 
-    if (!session) {
-        redirect("/login")
-    }
-
-    const dashboardId = parseInt(params.id)
+    const { id } = await params
+    const dashboardId = parseInt(id)
     if (isNaN(dashboardId)) notFound()
 
-    // Check access
-    const assignment = await prisma.userDashboard.findUnique({
-        where: {
-            userId_dashboardId: {
-                userId: parseInt(session.user.id),
-                dashboardId: dashboardId
-            }
-        },
+    // 1. Check permissions and get dashboard
+    const dashboard = await prisma.dashboard.findUnique({
+        where: { id: dashboardId },
         include: {
-            dashboard: true
+            users: { where: { userId: parseInt(session.user.id) } }
         }
     })
 
-    // Admins can view any dashboard? Optional logic.
-    let dashboard: Dashboard | null | undefined = assignment?.dashboard
+    if (!dashboard) notFound()
 
-    if (!dashboard && session.user.role === 'ADMIN') {
-        dashboard = await prisma.dashboard.findUnique({ where: { id: dashboardId } })
-    }
-
-    if (!dashboard) {
-        // Access Denied or Not Found
+    // Admins can see any dashboard, Users only assigned ones
+    const hasAccess = session.user.role === 'ADMIN' || dashboard.users.length > 0
+    if (!hasAccess) {
         return (
-            <div className="min-h-screen flex items-center justify-center flex-col gap-4">
-                <h1 className="text-2xl font-bold">Access Denied</h1>
-                <p>You do not have permission to view this dashboard.</p>
-                <Link href="/dashboard" className="text-blue-600 hover:underline">Back to Dashboard</Link>
+            <div className="flex flex-col items-center justify-center h-screen p-4 text-center">
+                <AlertCircle className="w-16 h-16 text-yellow-500 mb-4" />
+                <h1 className="text-2xl font-bold mb-2">Access Denied</h1>
+                <p className="text-gray-500 mb-6">You don't have permission to view this dashboard.</p>
+                <Link href="/dashboard" className="bg-blue-600 text-white px-6 py-2 rounded-lg">Back to Dashboards</Link>
             </div>
         )
     }
 
-    // 3. Log Access
+    // 2. Log Access
     await prisma.accessLog.create({
         data: {
             userId: parseInt(session.user.id),
@@ -59,24 +46,49 @@ export default async function DashboardViewer({ params }: Props) {
         }
     })
 
+    // 3. Get Embed Config
+    const configResult = await getReportConfig(dashboardId)
+
     return (
-        <div className="flex flex-col h-[calc(100vh-64px)] bg-gray-100 dark:bg-gray-900">
-            <header className="bg-white dark:bg-gray-800 shadow-sm shrink-0 h-16 flex items-center px-6 justify-between">
+        <div className="flex flex-col h-full bg-gray-100 dark:bg-gray-900 overflow-hidden">
+            <header className="bg-white dark:bg-gray-800 shadow-sm shrink-0 h-14 flex items-center px-6 justify-between z-10">
                 <div className="flex items-center gap-4">
                     <Link href={session.user.role === 'ADMIN' ? '/admin' : '/dashboard'} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors text-gray-500">
                         <ArrowLeft className="w-5 h-5" />
                     </Link>
-                    <h1 className="text-lg font-semibold text-gray-900 dark:text-white truncate">
-                        {dashboard.title}
-                    </h1>
+                    <div>
+                        <h1 className="font-bold text-gray-900 dark:text-white leading-tight">{dashboard.title}</h1>
+                        <p className="text-xs text-gray-500">{dashboard.description}</p>
+                    </div>
+                </div>
+                <div className="text-xs text-gray-400">
+                    Secure Embed Mode
                 </div>
             </header>
-            <main className="flex-1 overflow-hidden relative">
-                <iframe
-                    src={dashboard.url}
-                    className="w-full h-full border-0"
-                    allowFullScreen
-                />
+
+            <main className="flex-1 relative bg-white dark:bg-gray-900">
+                {configResult.success && configResult.config ? (
+                    <div className="absolute inset-0">
+                        <PowerBIReport
+                            accessToken={configResult.config.accessToken}
+                            embedUrl={configResult.config.embedUrl}
+                            reportId={configResult.config.reportId}
+                        />
+                    </div>
+                ) : (
+                    <div className="absolute inset-0 flex items-center justify-center p-8 text-center bg-gray-50">
+                        <div className="max-w-md">
+                            <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+                            <h2 className="text-lg font-bold mb-2">Embedding Error</h2>
+                            <p className="text-sm text-gray-500 mb-4">
+                                {configResult.error || "Failed to load report. Please check your PowerBI Account credentials."}
+                            </p>
+                            <div className="text-xs text-left bg-gray-100 p-4 rounded border font-mono break-all whitespace-pre-wrap">
+                                Ensure your PowerBI URL in the database contains "reportId" and "groupId" parameters.
+                            </div>
+                        </div>
+                    </div>
+                )}
             </main>
         </div>
     )

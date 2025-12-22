@@ -36,10 +36,12 @@ export default async function MainLayout({
                 </div>
 
                 <nav className="flex-1 p-4 space-y-2">
-                    <Link href="/" className="flex items-center gap-3 px-3 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
-                        <LucideHome className="w-5 h-5" />
-                        Home
-                    </Link>
+                    {role === 'ADMIN' && (
+                        <Link href="/" className="flex items-center gap-3 px-3 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                            <LucideHome className="w-5 h-5" />
+                            Home
+                        </Link>
+                    )}
 
                     <Link href="/dashboard" className="flex items-center gap-3 px-3 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
                         <LucideLayoutDashboard className="w-5 h-5" />

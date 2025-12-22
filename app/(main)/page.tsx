@@ -35,6 +35,10 @@ export default async function Home() {
     redirect("/login")
   }
 
+  if (session.user.role !== 'ADMIN') {
+    redirect("/dashboard")
+  }
+
   const stats = await getStats()
 
   return (
