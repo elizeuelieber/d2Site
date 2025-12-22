@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { models } from 'powerbi-client'
 
 export default function PowerBIReport({
     accessToken,
@@ -15,9 +14,11 @@ export default function PowerBIReport({
     const [component, setComponent] = useState<any>(null)
 
     useEffect(() => {
-        // Dynamically import to ensure it only happens on client
         const loadPBI = async () => {
+            // Import both the React component and the models dynamically
             const { PowerBIEmbed } = await import('powerbi-client-react')
+            const { models } = await import('powerbi-client')
+
             setComponent(
                 <PowerBIEmbed
                     embedConfig={{

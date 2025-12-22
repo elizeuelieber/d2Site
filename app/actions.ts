@@ -90,10 +90,10 @@ export async function createPowerBIAccount(formData: FormData) {
 
 export async function deleteUser(userId: number) {
     try {
-        // Delete assignments first (cascade usually handles this but Prisma needs explicit delete sometimes if relation not configured with onDelete: Cascade)
-        // Our schema didn't specify onDelete cascade explicitly on relation fields, but let's try direct deletion. 
-        // Actually, UserDashboard is a separate model.
+        // Delete dependencies
+        await prisma.accessLog.deleteMany({ where: { userId } })
         await prisma.userDashboard.deleteMany({ where: { userId } })
+
         await prisma.user.delete({ where: { id: userId } })
         revalidatePath("/admin")
         return { success: true }
@@ -104,7 +104,10 @@ export async function deleteUser(userId: number) {
 
 export async function deleteDashboard(dashboardId: number) {
     try {
+        // Delete dependencies
+        await prisma.accessLog.deleteMany({ where: { dashboardId } })
         await prisma.userDashboard.deleteMany({ where: { dashboardId } })
+
         await prisma.dashboard.delete({ where: { id: dashboardId } })
         revalidatePath("/admin")
         return { success: true }
@@ -115,6 +118,16 @@ export async function deleteDashboard(dashboardId: number) {
 
 export async function deleteClient(id: number) {
     try {
+        // Nullify client references in users and dashboards instead of cascading delete
+        await prisma.user.updateMany({
+            where: { clientId: id },
+            data: { clientId: null }
+        })
+        await prisma.dashboard.updateMany({
+            where: { clientId: id },
+            data: { clientId: null }
+        })
+
         await prisma.client.delete({ where: { id } })
         revalidatePath("/admin")
         return { success: true }

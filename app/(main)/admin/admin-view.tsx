@@ -96,19 +96,35 @@ export default function AdminClient({
     }
 
     async function handleDeleteUser(id: number) {
-        if (confirm("Delete this user?")) await deleteUser(id)
+        if (confirm("Delete this user?")) {
+            const res = await deleteUser(id)
+            if (res?.error) alert(res.error)
+            else window.location.reload()
+        }
     }
 
     async function handleDeleteDashboard(id: number) {
-        if (confirm("Delete this dashboard?")) await deleteDashboard(id)
+        if (confirm("Delete this dashboard?")) {
+            const res = await deleteDashboard(id)
+            if (res?.error) alert(res.error)
+            else window.location.reload()
+        }
     }
 
     async function handleDeleteClient(id: number) {
-        if (confirm("Delete this client? Users/Dashboards may be orphaned.")) await deleteClient(id)
+        if (confirm("Delete this client? Users/Dashboards will be unlinked (orphaned).")) {
+            const res = await deleteClient(id)
+            if (res?.error) alert(res.error)
+            else window.location.reload()
+        }
     }
 
     async function handleDeletePBI(id: number) {
-        if (confirm("Delete this PowerBI Account?")) await deletePowerBIAccount(id)
+        if (confirm("Delete this PowerBI Account?")) {
+            const res = await deletePowerBIAccount(id)
+            if (res?.error) alert(res.error)
+            else window.location.reload()
+        }
     }
 
     async function handleToggleAssignment(userId: number, dashboardId: number, currentStatus: boolean) {
