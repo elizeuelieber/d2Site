@@ -76,7 +76,6 @@ export async function updateUser(userId: number, formData: FormData) {
 
 export async function createDashboard(formData: FormData) {
     const title = formData.get("title") as string
-    const url = formData.get("url") as string
     const reportId = formData.get("reportId") as string
     const groupId = formData.get("groupId") as string
     const description = formData.get("description") as string
@@ -84,15 +83,14 @@ export async function createDashboard(formData: FormData) {
     const powerBiAccountId = formData.get("powerBiAccountId") ? parseInt(formData.get("powerBiAccountId") as string) : null
     const departmentIds = formData.getAll("departmentIds").map(id => parseInt(id as string))
 
-    if (!title || !url) {
-        return { error: "Title and URL are required" }
+    if (!title || !reportId || !groupId) {
+        return { error: "Title, Report ID and Workspace ID are required" }
     }
 
     try {
         await prisma.dashboard.create({
             data: {
                 title,
-                url,
                 reportId,
                 groupId,
                 description,
@@ -113,7 +111,6 @@ export async function createDashboard(formData: FormData) {
 
 export async function updateDashboard(dashboardId: number, formData: FormData) {
     const title = formData.get("title") as string
-    const url = formData.get("url") as string
     const reportId = formData.get("reportId") as string
     const groupId = formData.get("groupId") as string
     const description = formData.get("description") as string
@@ -121,8 +118,8 @@ export async function updateDashboard(dashboardId: number, formData: FormData) {
     const powerBiAccountId = formData.get("powerBiAccountId") ? parseInt(formData.get("powerBiAccountId") as string) : null
     const departmentIds = formData.getAll("departmentIds").map(id => parseInt(id as string))
 
-    if (!title || !url) {
-        return { error: "Title and URL are required" }
+    if (!title || !reportId || !groupId) {
+        return { error: "Title, Report ID and Workspace ID are required" }
     }
 
     try {
@@ -130,7 +127,6 @@ export async function updateDashboard(dashboardId: number, formData: FormData) {
             where: { id: dashboardId },
             data: {
                 title,
-                url,
                 reportId,
                 groupId,
                 description,
@@ -159,6 +155,20 @@ export async function createClient(formData: FormData) {
     } catch (e) { return { error: "Failed to create client" } }
 }
 
+export async function updateClient(id: number, formData: FormData) {
+    const name = formData.get("name") as string
+    if (!name) return { error: "Name is required" }
+    try {
+        await prisma.client.update({
+            where: { id },
+            data: { name }
+        })
+        revalidatePath("/admin")
+        return { success: true }
+    } catch (e) { return { error: "Failed to update client" } }
+}
+
+
 export async function createPowerBIAccount(formData: FormData) {
     const name = formData.get("name") as string
     const clientId = formData.get("clientId") as string
@@ -175,6 +185,30 @@ export async function createPowerBIAccount(formData: FormData) {
         return { success: true }
     } catch (e) { return { error: "Failed to create PowerBI Account" } }
 }
+
+export async function updatePowerBIAccount(id: number, formData: FormData) {
+    const name = formData.get("name") as string
+    const clientId = formData.get("clientId") as string
+    const clientSecret = formData.get("clientSecret") as string
+    const tenantId = formData.get("tenantId") as string
+
+    if (!name || !clientId) return { error: "Missing fields" }
+
+    try {
+        const data: any = { name, clientId, tenantId }
+        if (clientSecret && clientSecret.trim() !== "") {
+            data.clientSecret = clientSecret
+        }
+
+        await prisma.powerBIAccount.update({
+            where: { id },
+            data
+        })
+        revalidatePath("/admin")
+        return { success: true }
+    } catch (e) { return { error: "Failed to update PowerBI Account" } }
+}
+
 
 export async function deleteUser(userId: number) {
     try {
@@ -240,6 +274,20 @@ export async function createDepartment(formData: FormData) {
     } catch (e) { return { error: "Failed to create department" } }
 }
 
+export async function updateDepartment(id: number, formData: FormData) {
+    const name = formData.get("name") as string
+    if (!name) return { error: "Name is required" }
+    try {
+        await prisma.department.update({
+            where: { id },
+            data: { name }
+        })
+        revalidatePath("/admin")
+        return { success: true }
+    } catch (e) { return { error: "Failed to update department" } }
+}
+
+
 export async function deleteDepartment(id: number) {
     try {
         await prisma.department.delete({ where: { id } })
@@ -267,7 +315,6 @@ export async function getReportConfig(dashboardId: number) {
                 clientSecret: dashboard.powerBiAccount.clientSecret,
                 tenantId: dashboard.powerBiAccount.tenantId
             },
-            dashboard.url || "",
             dashboard.reportId,
             dashboard.groupId
         )

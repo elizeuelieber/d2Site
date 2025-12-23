@@ -1,26 +1,15 @@
 
 export async function getEmbedConfig(
     pbiAccount: { clientId: string, clientSecret: string, tenantId: string | null },
-    reportUrl: string,
-    overrideReportId?: string | null,
-    overrideGroupId?: string | null
+    reportId: string | null,
+    workspaceId: string | null
 ) {
     try {
-        // 1. Extract Workspace (Group) ID and Report ID
-        let reportId = overrideReportId;
-        let workspaceId = overrideGroupId;
-
-        if (!reportId || !workspaceId) {
-            const url = new URL(reportUrl);
-            reportId = reportId || url.searchParams.get("reportId");
-            workspaceId = workspaceId || url.searchParams.get("groupId");
-        }
-
         if (!reportId || !workspaceId) {
             throw new Error("Invalid PowerBI configuration. Missing reportId or groupId.");
         }
 
-        // 2. Get Access Token from Azure AD
+        // 1. Get Access Token from Azure AD
         const tenantId = pbiAccount.tenantId || "common";
         const authUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
 
@@ -44,7 +33,7 @@ export async function getEmbedConfig(
 
         const { access_token } = await authResponse.json();
 
-        // 3. Get Embed Token for the report
+        // 2. Get Embed Token for the report
         const embedTokenUrl = `https://api.powerbi.com/v1.0/myorg/groups/${workspaceId}/reports/${reportId}/GenerateToken`;
 
         const embedTokenResponse = await fetch(embedTokenUrl, {
